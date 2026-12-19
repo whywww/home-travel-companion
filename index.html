@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Travel Companion</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Travel">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f4ef;color:#2b2620;padding-bottom:76px}
+header{padding:18px 16px 6px;display:flex;align-items:center;gap:10px}h1{margin:0;font-size:22px;flex:1}
+.sub{color:#8a7f70;font-size:13px}
+main{padding:8px 16px 24px;max-width:760px;margin:0 auto}
+.card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.05);margin-bottom:12px}
+h2{font-size:17px;margin:18px 0 10px}h2:first-child{margin-top:6px}
+.small{font-size:13px;color:#b7794c;background:none;border:0;padding:4px;cursor:pointer}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#f0e8da;margin-right:6px}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.95);border-top:1px solid #e5ddcd;display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:12px 0 10px;font-size:14px;color:#8a7f70;cursor:pointer}
+nav button.on{color:#2b2620;font-weight:700}
+.wx{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px}
+.wx .d{min-width:76px;background:#fff;border-radius:14px;padding:10px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.wx .d.on{outline:2px solid #b7794c}
+.wx b{display:block;font-size:15px}.wx span{font-size:12px;color:#8a7f70}
+.tl{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid #f0e9db}
+.tl:last-child{border-bottom:0}
+.tl .t{width:104px;flex:none;font-size:14px;line-height:1.45}
+.tl .t span{display:block;color:#8a7f70;font-size:12px}
+.tl.bold .t,.tl.bold .x{font-weight:700}
+ul{margin:6px 0;padding-left:20px;line-height:1.7}
+.guide{line-height:1.75;font-size:15px}.guide p{margin:0 0 10px}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}
+.meta{font-size:13px;color:#8a7f70;line-height:1.55}
+.dayhead{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
+.dayhead b{flex:1;text-align:center;font-size:16px}
+.arrow{width:36px;height:36px;border-radius:50%;border:1px solid #ddd3c2;background:#fff;font-size:17px;cursor:pointer}
+#map{height:320px;border-radius:16px;z-index:0}
+.place{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #f0e9db}
+.place:last-child{border-bottom:0}
+.btn{border:1px solid #ddd3c2;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:#2b2620;text-decoration:none}
+.thumbs{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.thumb{flex:none;width:92px;text-align:center;cursor:pointer}
+.thumb img{width:92px;height:122px;object-fit:cover;border-radius:12px;background:#eee7da}
+.thumb span{font-size:12px;color:#8a7f70}
+.pack{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}
+.pack label{display:flex;gap:8px;align-items:center;padding:7px 0;font-size:15px;cursor:pointer}
+.pack input{width:18px;height:18px;accent-color:#b7794c;flex:none}
+.done{color:#a89a86;text-decoration:line-through}
+.trip{padding:12px;border-radius:14px;cursor:pointer;margin-bottom:8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.trip.on{background:#e9dfcd}
+.empty{text-align:center;color:#8a7f70;padding:44px 20px;line-height:1.8}
+dialog{border:0;border-radius:20px;padding:18px;width:min(94vw,460px);max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog img{width:100%;border-radius:14px}
+label.f{display:block;font-size:13px;color:#8a7f70;margin:12px 0 5px}
+input[type=email],input[type=password]{width:100%;padding:11px;border:1px solid #ddd3c2;border-radius:12px;font-size:16px;background:#fff}
+.primary{width:100%;padding:13px;border-radius:999px;border:0;background:#2b2620;color:#fff;font-size:16px;margin-top:18px;cursor:pointer}
+.cost{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #f0e9db;font-size:15px}
+.cost:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="loginView" style="display:none;padding:60px 24px;max-width:420px;margin:0 auto">
+<h1 style="text-align:center">Travel Companion</h1>
+<p style="text-align:center;color:#8a7f70">登录后查看行程（与库存清单同一账号）</p>
+<form onsubmit="event.preventDefault();login()">
+<label class="f">邮箱</label><input id="email" type="email" autocomplete="username">
+<label class="f">密码</label><input id="password" type="password" autocomplete="current-password">
+<label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-top:16px"><input id="remember" type="checkbox" checked>记住这台设备，下次自动登录</label>
+<button class="primary" type="submit">登录</button></form>
+<p id="loginMsg" style="color:#dc2626;text-align:center"></p></div>
+
+<div id="appView" style="display:none">
+<header><h1 id="tripTitle">Travel Companion</h1><button class="small" onclick="logout()">退出登录</button></header>
+<main id="main"></main>
+<nav>
+<button data-tab="today" class="on" onclick="showTab('today')">今天</button>
+<button data-tab="itin" onclick="showTab('itin')">行程</button>
+<button data-tab="map" onclick="showTab('map')">地图</button>
+<button data-tab="more" onclick="showTab('more')">更多</button>
+</nav></div>
+<dialog id="dlg"></dialog>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const SB="https://yluhstevltppqriptezw.supabase.co";
+const KEY="sb_publishable_8gx_y8Qcu3_dS0nieUKQKg_Xbxy1L-G";
+let SESSION=null,TOKEN="",refreshing=null;
+let DOC=null,VERSION=0,DATA=null,tab="today",tripId=null,selDate=null,mapObj=null,showPack=false;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function readSession(){for(const st of [localStorage,sessionStorage]){try{const s=JSON.parse(st.getItem("stock_session")||"null");if(s&&s.access_token)return{...s,remember:st===localStorage}}catch(e){}}return null}
+function saveSession(d,remember){SESSION={access_token:d.access_token,refresh_token:d.refresh_token||"",expires_at:d.expires_at||(Math.floor(Date.now()/1000)+(d.expires_in||3600)),remember};TOKEN=SESSION.access_token;const st=remember?localStorage:sessionStorage,ot=remember?sessionStorage:localStorage;st.setItem("stock_session",JSON.stringify(SESSION));ot.removeItem("stock_session")}
+async function refreshSession(){if(!SESSION||!SESSION.refresh_token)return false;if(refreshing)return refreshing;
+ const run=async()=>{const stored=readSession();if(stored&&stored.access_token!==SESSION.access_token&&stored.expires_at>Date.now()/1000+60){SESSION=stored;TOKEN=stored.access_token;return true}
+ const r=await fetch(SB+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:SESSION.refresh_token})});
+ if(!r.ok)return false;saveSession(await r.json(),SESSION.remember);return true};
+ refreshing=(navigator.locks?navigator.locks.request("stock-session-refresh",run):run()).catch(()=>false).finally(()=>refreshing=null);return refreshing}
+async function req(path,opt={},retried=false){
+ if(SESSION&&SESSION.refresh_token&&SESSION.expires_at-Date.now()/1000<120)await refreshSession();
+ const r=await fetch(SB+"/rest/v1"+path,{...opt,headers:{"apikey":KEY,"Content-Type":"application/json","Prefer":"return=representation","Authorization":"Bearer "+(TOKEN||KEY),...(opt.headers||{})}});
+ if(r.status===401&&!retried&&await refreshSession())return req(path,opt,true);
+ if(r.status===401){logout();throw new Error("登录已过期")}
+ if(!r.ok)throw new Error(await r.text());
+ return r.status===204?null:r.json()}
+async function load(){
+ const rows=await req("/travel_state?id=eq.main&select=data,version");
+ if(!rows.length){DATA=null;render();return}
+ DOC=rows[0];VERSION=DOC.version;DATA=DOC.data&&DOC.data.trips?DOC.data:(DOC.data&&DOC.data.state?DOC.data.state:DOC.data);
+ if(!tripId||!DATA.trips.some(t=>t.id===tripId)){const today=iso(new Date());const cur=DATA.trips.find(t=>t.startDate<=today&&today<=t.endDate)||DATA.trips.slice().sort((a,b)=>a.startDate<b.startDate?-1:1).find(t=>t.endDate>=today)||DATA.trips[0];tripId=cur?cur.id:null}
+ render()}
+async function save(){
+ const rows=await req("/travel_state?id=eq.main&version=eq."+VERSION,{method:"PATCH",body:JSON.stringify({data:DATA,version:VERSION+1,updated_at:new Date().toISOString()})});
+ if(!rows.length){await load();alert("数据刚被另一边更新，已刷新，请重试");return false}
+ VERSION=rows[0].version;return true}
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const WK="日一二三四五六";
+const fmtD=s=>{const d=new Date(s+"T00:00:00");return (d.getMonth()+1)+"月"+d.getDate()+"日 周"+WK[d.getDay()]};
+const trip=()=>DATA.trips.find(t=>t.id===tripId);
+const days=()=>DATA.days.filter(d=>d.tripId===tripId).sort((a,b)=>a.date<b.date?-1:1);
+function curDay(){const ds=days();if(!ds.length)return null;const today=iso(new Date());
+ if(selDate){const f=ds.find(d=>d.date===selDate);if(f)return f}
+ return ds.find(d=>d.date===today)||ds.find(d=>d.date>today)||ds[ds.length-1]}
+function showTab(t){tab=t;showPack=false;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render()}
+function render(){
+ if(!DATA){main.innerHTML=`<div class="empty">行程数据还没迁移到云端<br>请先在 Muse 的 Travel Companion 里登录开通</div>`;return}
+ tripTitle.textContent=trip()?trip().title:"Travel Companion";
+ ({today:renderToday,itin:renderItin,map:renderMap,more:renderMore})[tab]()}
+function wxStrip(day){
+ const w=(DATA.weather||[]).find(x=>x.query===day.weatherQuery);
+ const ds=days().filter(d=>d.date>=trip().startDate);
+ const cards=ds.map(d=>{const f=w&&w.forecast?w.forecast.find(x=>x.date===d.date):null;
+  const sameQ=d.weatherQuery===day.weatherQuery;
+  return `<div class="d ${d.date===day.date?"on":""}" onclick="selDate='${d.date}';render()"><span>${fmtD(d.date)}</span>${f&&sameQ?`<b>${f.high}°/${f.low}°</b><span>${esc(f.wind||"")}</span>`:`<b>—</b><span>暂无数据</span>`}</div>`}).join("");
+ const upd=w&&w.asOf?`<div class="sub" style="text-align:center;margin-top:2px">天气更新 ${esc(w.asOf.slice(0,16).replace("T"," "))}</div>`:"";
+ return `<div class="wx">${cards}</div>${upd}`}
+function tlHtml(day){
+ const items=(DATA.timeline||[]).filter(x=>x.dayId===day.id).sort((a,b)=>a.sort-b.sort);
+ if(!items.length)return "";
+ return `<h2>当日轴线</h2><div class="card">`+items.map(x=>{
+  const tag=x.tag||(/航班|KY\d|3U\d/.test(x.text)?"航班":/火车|^[A-Z]\d/.test(x.text)?"火车":"");
+  const bold=tag==="航班"||tag==="火车";
+  return `<div class="tl ${bold?"bold":""}"><div class="t">${esc(x.startTime)}${x.endTime?"–"+esc(x.endTime):""}<span>${esc(x.duration||"")}</span></div><div class="x grow">${tag?`<span class="tag">${esc(tag)}</span>`:""}${esc(x.text)}</div></div>`}).join("")+"</div>"}
+function renderToday(){
+ const day=curDay();if(!day){main.innerHTML=`<div class="empty">这个行程还没有逐日计划</div>`;return}
+ selDate=day.date;const ds=days(),i=ds.findIndex(d=>d.id===day.id);
+ const cautions=(DATA.cautions||[]).filter(c=>c.dayId===day.id).sort((a,b)=>a.sort-b.sort);
+ let h=wxStrip(day);
+ h+=`<div class="dayhead"><button class="arrow" ${i<=0?"disabled":""} onclick="selDate='${i>0?ds[i-1].date:""}';render()">‹</button><b>${fmtD(day.date)} · ${esc(day.location||"")}${day.altitude?" · 海拔 "+day.altitude+"m":""}</b><button class="arrow" ${i>=ds.length-1?"disabled":""} onclick="selDate='${i<ds.length-1?ds[i+1].date:""}';render()">›</button></div>`;
+ h+=tlHtml(day);
+ if(cautions.length)h+=`<h2>注意事项</h2><div class="card"><ul>${cautions.map(c=>`<li>${esc(c.text)}</li>`).join("")}</ul></div>`;
+ if(day.guideTitle||day.guideBody)h+=`<h2>今日导游</h2><div class="card guide">${day.guideTitle?`<p><b>${esc(day.guideTitle)}</b></p>`:""}${String(day.guideBody||"").split(/\n\n+/).map(p=>`<p>${esc(p).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}</p>`).join("")}</div>`;
+ main.innerHTML=h}
+function renderItin(){
+ main.innerHTML=`<h2>行程</h2>`+days().map(d=>{
+  const segs=(DATA.segments||[]).filter(s=>s.dayId===d.id);
+  return `<div class="card"><b>${fmtD(d.date)} · ${esc(d.location||"")}</b>
+  ${d.plan?`<div style="margin-top:6px;line-height:1.65">${esc(d.plan)}</div>`:""}
+  ${segs.map(s=>`<div class="meta" style="margin-top:6px"><span class="tag">${esc(s.type)}</span>${s.code?"<b>"+esc(s.code)+"</b> ":""}${s.depart?esc(s.depart)+(s.arrive?"–"+esc(s.arrive):"")+" ":""}${esc(s.fromPlace)} → ${esc(s.toPlace)}</div>`).join("")}
+  ${d.lodging?`<div class="meta" style="margin-top:6px"><span class="tag">住宿</span>${esc(d.lodging)}</div>`:""}</div>`}).join("")}
+function openExt(name,lat,lng){
+ const p=(trip()&&trip().mapProvider)||"amap";
+ const u=p==="google"?`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+  :p==="apple"?`https://maps.apple.com/?q=${encodeURIComponent(name)}&ll=${lat},${lng}`
+  :p==="baidu"?`https://api.map.baidu.com/marker?location=${lat},${lng}&title=${encodeURIComponent(name)}&output=html`
+  :`https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent(name)}`;
+ window.open(u,"_blank")}
+function renderMap(){
+ const places=(DATA.places||[]).filter(p=>p.tripId===tripId).sort((a,b)=>a.sort-b.sort);
+ const hotels=days().filter(d=>d.lodging&&d.lodgingLat);
+ main.innerHTML=`<h2>路线地图</h2><div id="map"></div><h2>景点</h2><div class="card" id="placeList"></div><h2>酒店</h2><div class="card" id="hotelList"></div>`;
+ const byCity={};places.forEach(p=>{(byCity[p.city]=byCity[p.city]||[]).push(p)});
+ placeList.innerHTML=Object.entries(byCity).map(([c,ps])=>`<div class="meta" style="margin:8px 0 2px"><b>${esc(c)}</b></div>`+ps.map(p=>`<div class="place"><span class="grow">${esc(p.name)}</span><button class="btn" onclick="openExt('${esc(p.name)}',${p.lat},${p.lng})">打开</button><button class="btn" onclick="focusMap(${p.lat},${p.lng})">定位</button></div>`).join("")).join("")||`<div class="empty">暂无景点</div>`;
+ const seen=new Set(),hs=hotels.filter(d=>{const k=d.lodging;if(seen.has(k))return false;seen.add(k);return true});
+ hotelList.innerHTML=hs.map(d=>`<div class="place"><span class="grow">${esc(d.lodging)}<div class="meta">${esc(d.lodgingAddress||"")}</div></span><button class="btn" onclick="openExt('${esc(d.lodging.split(" · ")[0])}',${d.lodgingLat},${d.lodgingLng})">打开</button><button class="btn" onclick="focusMap(${d.lodgingLat},${d.lodgingLng})">定位</button></div>`).join("")||`<div class="empty">暂无酒店</div>`;
+ if(mapObj){mapObj.remove();mapObj=null}
+ mapObj=L.map("map");
+ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(mapObj);
+ const pts=[];
+ places.forEach((p,i)=>{L.marker([p.lat,p.lng]).addTo(mapObj).bindPopup((i+1)+". "+p.name);pts.push([p.lat,p.lng])});
+ if(pts.length>1)L.polyline(pts,{color:"#b7794c"}).addTo(mapObj);
+ hs.forEach(d=>L.circleMarker([d.lodgingLat,d.lodgingLng],{radius:7,color:"#2b2620"}).addTo(mapObj).bindPopup(d.lodging));
+ const day=curDay();
+ if(day&&day.lat)mapObj.setView([day.lat,day.lng],11);
+ else if(pts.length)mapObj.fitBounds(pts,{padding:[30,30]});
+ else mapObj.setView([27.8,99.7],7)}
+function focusMap(lat,lng){if(mapObj){mapObj.setView([lat,lng],14);window.scrollTo({top:0,behavior:"smooth"})}}
+function renderMore(){
+ if(showPack)return renderPack();
+ const pack=(DATA.packing||[]).filter(p=>p.tripId===tripId);
+ const outfits=(DATA.outfits||[]).filter(o=>!o.tripId||o.tripId===tripId);
+ const costs=(DATA.costs||[]).filter(c=>c.tripId===tripId).sort((a,b)=>a.sort-b.sort);
+ const notes=(DATA.notes||[]).filter(n=>n.tripId===tripId);
+ let h=`<h2>我的行程</h2>`+DATA.trips.slice().sort((a,b)=>a.startDate<b.startDate?-1:1).map(t=>{
+  const n=Math.round((new Date(t.endDate)-new Date(t.startDate))/86400000)+1;
+  return `<div class="trip ${t.id===tripId?"on":""}" onclick="tripId=${t.id};selDate=null;render()"><b>${t.startDate} – ${t.endDate} · ${n}天</b><div class="meta">${esc(t.destination||t.title)}</div></div>`}).join("");
+ if(outfits.length)h+=`<h2>每日穿搭</h2><div class="thumbs">${outfits.map((o,i)=>`<div class="thumb" onclick="outfitDetail(${i})"><img src="${esc(o.imageData||o.imageUrl||"")}" alt=""><span>${esc(o.date.slice(5).replace("-","/"))} ${esc(o.city||"")}</span></div>`).join("")}</div>`;
+ h+=`<h2>打包</h2><div class="trip" onclick="showPack=true;render()"><div class="row"><b class="grow">打包</b><span class="meta">${pack.filter(p=>p.checked).length}/${pack.length} ›</span></div></div>`;
+ if(costs.length){const tot=costs.reduce((s,c)=>s+(c.amountCents||0),0);
+  h+=`<h2>财务</h2><div class="card">${costs.map(c=>`<div class="cost"><span class="tag">${esc(c.category)}</span><span class="grow">${esc(c.title)}<div class="meta">${esc(c.date||"")}${c.note?" · "+esc(c.note):""} · ${c.status==="paid"?"已付":"待付"}</div></span><b>${c.amountCents==null?"待录入":"¥"+(c.amountCents/100).toLocaleString()}</b></div>`).join("")}<div class="cost"><span class="grow"><b>已录入合计</b></span><b>¥${(tot/100).toLocaleString()}</b></div></div>`}
+ if(notes.length)h+=`<h2>随手记</h2><div class="card">${notes.map(n=>`<div style="padding:6px 0;border-bottom:1px solid #f0e9db"><div class="meta">${esc(n.date||"")}</div>${esc(n.text||n.content||"")}</div>`).join("")}</div>`;
+ main.innerHTML=h}
+function outfitDetail(i){
+ const outfits=(DATA.outfits||[]).filter(o=>!o.tripId||o.tripId===tripId),o=outfits[i];
+ const cl=o.checklist||[];
+ const rows=(Array.isArray(cl)?cl:Object.entries(cl).map(([label,value])=>({label,value}))).map(x=>`<div class="cost"><span class="tag">${esc(x.label)}</span><span class="grow">${esc(x.value||"无")}</span></div>`).join("");
+ dlg.innerHTML=`<img src="${esc(o.imageData||o.imageUrl||"")}" alt=""><h2>${esc(o.date)} ${esc(o.city||"")}</h2>${rows}<button class="primary" onclick="dlg.close()">关闭</button>`;
+ dlg.showModal()}
+function renderPack(){
+ const pack=(DATA.packing||[]).filter(p=>p.tripId===tripId);
+ const cats=[...new Set(pack.map(p=>p.category))].sort((a,b)=>a==="基本"?-1:b==="基本"?1:0);
+ main.innerHTML=`<div class="dayhead"><button class="arrow" onclick="showPack=false;render()">‹</button><b>打包 ${pack.filter(p=>p.checked).length}/${pack.length}</b><span style="width:36px"></span></div>`+
+  cats.map(c=>`<h2>${esc(c)}</h2><div class="card"><div class="pack">${pack.filter(p=>p.category===c).map(p=>`<label><input type="checkbox" ${p.checked?"checked":""} onchange="togglePack(${p.id},this.checked)"><span class="${p.checked?"done":""}">${esc(p.name)}</span></label>`).join("")}</div></div>`).join("")}
+async function togglePack(id,val){
+ const p=DATA.packing.find(x=>x.id===id);if(!p)return;p.checked=val;render();
+ if(!await save())return}
+async function login(){try{
+ const r=await fetch(SB+"/auth/v1/token?grant_type=password",{method:"POST",headers:{"apikey":KEY,"Content-Type":"application/json"},body:JSON.stringify({email:email.value.trim(),password:password.value})});
+ const d=await r.json();if(!r.ok)throw new Error(d.msg||d.message||"登录失败");
+ saveSession(d,remember.checked);
+ if(remember.checked)localStorage.setItem("stock_email",email.value.trim());
+ enterApp()}catch(e){loginMsg.textContent="登录失败："+e.message}}
+function logout(){SESSION=null;TOKEN="";localStorage.removeItem("stock_session");sessionStorage.removeItem("stock_session");
+ appView.style.display="none";loginView.style.display=""}
+function enterApp(){loginView.style.display="none";appView.style.display="";
+ load().catch(e=>{if(TOKEN)main.innerHTML=`<div class="empty">加载失败<br>${esc(e.message)}</div>`})}
+email.value=localStorage.getItem("stock_email")||"";
+SESSION=readSession();TOKEN=SESSION?SESSION.access_token:"";
+if(SESSION)enterApp();else loginView.style.display="";
+setInterval(()=>{if(TOKEN&&!document.hidden&&tab!=="map")load().catch(()=>{})},30000);
+document.addEventListener("visibilitychange",()=>{if(TOKEN&&!document.hidden&&tab!=="map")load().catch(()=>{})});
+</script>
+</body>
+</html>
