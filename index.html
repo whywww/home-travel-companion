@@ -532,9 +532,7 @@ function renderMap(){
 function setViewRow(label,target){
  camLabel=label;camTarget=target||null;
  const el=document.getElementById("viewRow");if(!el)return;
- if(!label){el.innerHTML="";return}
- const ti=TARGETS.push(target)-1;
- el.innerHTML=`<div class="viewrow"><span class="nm">${esc(label)}</span><button class="linkbtn" onclick="openTarget(${ti})">在地图中打开</button></div>`}
+ el.innerHTML=""}
 function locateOnMap(lat,lng,zoom,markerIdx,name){
  if(!mapObj)return;
  markers.forEach((m,i)=>m.setIcon(mapObj._pinIcon(m._pin.label,m._pin.hotel,i===markerIdx)));
