@@ -247,7 +247,7 @@ function render(){
   main.innerHTML=`<div class="empty" style="margin-top:64px">行程数据还没迁移到云端<br>请先在 Muse 的 Travel Companion 里登录开通</div>`;return}
  const t=trip(),today=iso(new Date());
  if(t){
-  tripTitle.textContent=(t.cities&&t.cities.length?t.cities.join(" · "):t.destination)||t.title;
+  tripTitle.textContent=t.title||t.destination;
   const cd=diffDays(today,t.startDate);
   tripSub.textContent=cd>0?`还有 ${cd} 天出发 · ${fmtD(t.startDate)}`
    :today<=t.endDate?`第 ${diffDays(t.startDate,today)+1} 天 · ${t.destination||""}`
