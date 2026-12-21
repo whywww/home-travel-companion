@@ -98,22 +98,10 @@ ul.caut .cdot{margin-top:9px;width:6px;height:6px;border-radius:50%;background:v
 .grow{flex:1;min-width:0}
 /* 行前准备卡 + 打包（只读展示，与 Space 同款） */
 .prep{margin-bottom:10px}
-.prep .ptitle{font-size:17px;font-weight:700;margin:0}
-.prep .prow{margin-top:6px;display:flex;align-items:center;gap:8px;font-size:15px;width:100%;border:0;background:none;cursor:pointer;text-align:left;font-family:inherit;color:var(--text);padding:0;min-height:36px}
+.prep .ptitle{font-size:17px;font-weight:700}
+.prep .prow{margin-top:6px;display:flex;align-items:center;gap:8px;font-size:15px;width:100%;border:0;background:none;cursor:pointer;text-align:left;font-family:inherit;color:var(--text);padding:6px 0}
 .prep .prog{margin-left:auto;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
 .prep svg{width:18px;height:18px;stroke:var(--dim);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-/* 订票提醒清单（只读，勾选状态在 Space 里改） */
-.prep .bookings{margin-top:8px;border-top:1px solid var(--border);padding-top:12px}
-.prep .bhead{display:flex;align-items:baseline;gap:8px}
-.prep .bhead h4{margin:0;font-size:15px;font-weight:600}
-.prep .bookings ul{margin:0;padding:0;list-style:none}
-.prep .bookings li{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
-.prep .bookings li:last-child{border-bottom:0;padding-bottom:0}
-.prep .bookings input{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:2px 0 0}
-.prep .bookings .bt{font-size:15px;line-height:1.4}
-.prep .bookings .bt .bd{font-weight:500;font-variant-numeric:tabular-nums}
-.prep .bookings li.done .bt{color:var(--dim);text-decoration:line-through}
-.prep .bookings .bm{margin-top:2px;font-size:14px;line-height:1.4;color:var(--dim)}
 .packhead{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:36px;margin:8px 0 8px}
 .packhead .back{border:0;background:none;color:var(--accent);font-size:15px;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:2px;padding:4px 8px 4px 0;margin-left:-4px}
 .packhead .back svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -128,6 +116,14 @@ ul.caut .cdot{margin-top:9px;width:6px;height:6px;border-radius:50%;background:v
 .packcat input{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:0}
 .packcat .nm2{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .packcat li.done .nm2{color:var(--dim);text-decoration:line-through}
+.booklist{padding:6px 16px}
+.booklist ul{margin:0;padding:0;list-style:none}
+.booklist li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.booklist li:last-child{border-bottom:0}
+.booklist input{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:2px 0 0}
+.booklist .bt{font-size:15px}
+.booklist li.done .bt{color:var(--dim);text-decoration:line-through}
+.booklist .bm{font-size:13px;color:var(--dim);line-height:1.5;margin-top:2px}
 /* map */
 .mapbar{display:flex;justify-content:space-between;align-items:center;padding:0 4px;margin-bottom:10px;font-size:14px}
 .mapbar .dim{color:var(--dim)}
@@ -201,7 +197,7 @@ input:focus{outline:none;border-color:var(--accent)}
 const SB="https://yluhstevltppqriptezw.supabase.co";
 const KEY="sb_publishable_8gx_y8Qcu3_dS0nieUKQKg_Xbxy1L-G";
 let SESSION=null,TOKEN="",refreshing=null;
-let DATA=null,tab="home",tripId=null,selDate=null,mapObj=null,markers=[],camLabel="",camTarget=null,packingOpen=false,wxScroll=null;
+let DATA=null,tab="home",tripId=null,selDate=null,mapObj=null,markers=[],camLabel="",camTarget=null,packingOpen=false,bookingOpen=false,wxScroll=null;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function readSession(){for(const st of [localStorage,sessionStorage]){try{const s=JSON.parse(st.getItem("stock_session")||"null");if(s&&s.access_token)return{...s,remember:st===localStorage}}catch(e){}}return null}
 function saveSession(d,remember){SESSION={access_token:d.access_token,refresh_token:d.refresh_token||"",expires_at:d.expires_at||(Math.floor(Date.now()/1000)+(d.expires_in||3600)),remember};TOKEN=SESSION.access_token;const st=remember?localStorage:sessionStorage,ot=remember?sessionStorage:localStorage;st.setItem("stock_session",JSON.stringify(SESSION));ot.removeItem("stock_session")}
@@ -251,9 +247,11 @@ function focusDay(){
 function curDay(){
  const ds=displayDays();if(!ds.length)return null;
  return ds.find(d=>d.date===selDate)||focusDay()||ds[0]}
-function showTab(t){tab=t;packingOpen=false;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render();window.scrollTo(0,0)}
+function showTab(t){tab=t;packingOpen=false;bookingOpen=false;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render();window.scrollTo(0,0)}
 function openPacking(){packingOpen=true;render();window.scrollTo(0,0)}
 function closePacking(){packingOpen=false;render();window.scrollTo(0,0)}
+function openBooking(){bookingOpen=true;render();window.scrollTo(0,0)}
+function closeBooking(){bookingOpen=false;render();window.scrollTo(0,0)}
 function render(){
  if(!DATA){tripTitle.textContent="Travel Companion";tripSub.textContent="";
   main.innerHTML=`<div class="empty" style="margin-top:64px">行程数据还没迁移到云端<br>请先在 Muse 的 Travel Companion 里登录开通</div>`;return}
@@ -369,16 +367,19 @@ function renderPacking(){
  main.innerHTML=`<div class="packhead"><button class="back" onclick="closePacking()" aria-label="返回行程"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>返回</button><h2 class="font-display">打包</h2>${items.length?`<span class="prog">${done}/${items.length}</span>`:"<span></span>"}</div>`
  +(cats.map(([cat,its])=>`<section class="card packcat"><h3 class="font-display">${esc(cat)}<span class="cnt">${its.filter(i=>i.checked).length}/${its.length}</span></h3><ul>${its.map(i=>`<li class="${i.checked?"done":""}"><input type="checkbox" disabled ${i.checked?"checked":""} aria-label="打包 ${esc(i.name)}"><span class="nm2">${esc(i.name)}</span></li>`).join("")}</ul></section>`).join("")
  ||`<div class="empty">还没有打包物品。</div>`)}
+const bookingItems=()=>(DATA.bookings||[]).filter(b=>b.tripId===tripId).sort((a,b)=>(a.date<b.date?-1:a.date>b.date?1:(a.sort-b.sort)||(a.id-b.id)));
+function renderBooking(){
+ const items=bookingItems(),done=items.filter(b=>b.checked).length;
+ main.innerHTML=`<div class="packhead"><button class="back" onclick="closeBooking()" aria-label="返回行程"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>返回</button><h2 class="font-display">订票提醒</h2>${items.length?`<span class="prog">${done}/${items.length}</span>`:"<span></span>"}</div>`
+ +(items.length?`<section class="card booklist"><ul>${items.map(b=>`<li class="${b.checked?"done":""}"><input type="checkbox" disabled ${b.checked?"checked":""} aria-label="订票 ${esc(b.title)}"><span><span class="bt">${esc(fmtMD(b.date))} · ${esc(b.title)}</span>${b.method?`<span class="bm" style="display:block">${esc(b.method)}</span>`:""}</span></li>`).join("")}</ul></section>`
+ :`<div class="empty">还没有订票提醒。</div>`)}
 function renderItin(){
  if(packingOpen)return renderPacking();
+ if(bookingOpen)return renderBooking();
  const today=iso(new Date()),ds=displayDays();
  const pk=packingItems(),pkDone=pk.filter(p=>p.checked).length;
- const bk=(DATA.bookings||[]).filter(b=>b.tripId===tripId)
-  .sort((a,b)=>(a.date<b.date?-1:a.date>b.date?1:0)||(a.sort-b.sort)||(a.id-b.id));
- const bkDone=bk.filter(b=>b.checked).length;
- const fmtMD=s=>{const d=new Date(s+"T00:00:00");return (d.getMonth()+1)+"月"+d.getDate()+"日"};
- const bookings=bk.length?`<div class="bookings"><div class="bhead"><h4>订票提醒</h4><span class="prog">${bkDone}/${bk.length}</span></div><ul>${bk.map(b=>`<li class="${b.checked?"done":""}"><input type="checkbox" disabled ${b.checked?"checked":""} aria-label="已订 ${esc(fmtMD(b.date))} ${esc(b.title)}"><div class="grow"><div class="bt"><span class="bd">${esc(fmtMD(b.date))}</span> ${esc(b.title)}</div>${b.method?`<div class="bm">${esc(b.method)}</div>`:""}</div></li>`).join("")}</ul></div>`:"";
- const prep=`<article class="card prep"><h3 class="ptitle font-display">行前准备</h3><button type="button" class="prow" onclick="openPacking()" aria-label="打开行前准备打包清单，已打包 ${pkDone}/${pk.length} 件"><span>打包清单</span><span class="prog">${pkDone}/${pk.length}</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>${bookings}</article>`;
+ const bk=bookingItems(),bkDone=bk.filter(b=>b.checked).length;
+ const prep=`<section class="card prep"><span class="ptitle font-display">行前准备</span><button type="button" class="prow" onclick="openPacking()" aria-label="打开打包清单，已打包 ${pkDone}/${pk.length} 件"><span>打包清单</span><span class="prog">${pkDone}/${pk.length}</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button><button type="button" class="prow" onclick="openBooking()" aria-label="打开订票提醒，已订 ${bkDone}/${bk.length} 项"><span>订票提醒</span><span class="prog">${bkDone}/${bk.length}</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></section>`;
  main.innerHTML=`<div class="sec first"><h2 class="font-display">行程</h2></div>`+prep+(ds.map(d=>{
   const segs=(DATA.segments||[]).filter(s=>s.dayId===d.id)
    .sort((a,b)=>(a.depart||"99:99")<(b.depart||"99:99")?-1:1);
