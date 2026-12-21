@@ -190,8 +190,10 @@ input:focus{outline:none;border-color:var(--accent)}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 "use strict";
-/* 网页版是只读平台：只登录 + 读取 Supabase travel_state 展示首页/行程/地图，
-   不写任何数据（无 PATCH/POST 到 travel_state）；编辑在 Muse Space 后台做。
+/* 网页版是只读平台：只登录 + 读取 Supabase 展示首页/行程/地图，不写任何数据；
+   编辑在 Muse Space 后台做。数据少量拆分后读 travel_trip_state（一个行程一行）
+   + travel_packing/travel_bookings/travel_weather 行表；拆分迁移完成前
+   自动回退读旧 travel_state 文档，迁移后自动切新结构。
    「我的」（我的行程/每日穿搭/财务/随手记）不发布在网页版；
    打包已随 Space 搬到行程页「行前准备」卡，网页版只读展示。 */
 const SB="https://yluhstevltppqriptezw.supabase.co";
@@ -240,7 +242,30 @@ function tripFromUrl(trips){
  want=want.trim().toLowerCase();
  if(want==="nz")want="new-zealand";
  return trips.find(t=>tripSlug(t)===want||String(t.id)===want)||null}
+async function loadSplit(){
+ const list=await req("/travel_trip_state?select=slug,trip_id,title,start_date,end_date,archived&order=start_date,slug");
+ if(!Array.isArray(list)||!list.length)return false;
+ const trips=list.map(r=>({id:r.trip_id,slug:r.slug,title:r.title,startDate:r.start_date,endDate:r.end_date,archived:r.archived,destination:"",cities:[]}));
+ const cur=tripFromUrl(trips)||pickTrip(trips,iso(new Date()));
+ if(!cur)return false;
+ const slug=encodeURIComponent(tripSlug(cur));
+ const [rows,packing,bookings,weather]=await Promise.all([
+  req(`/travel_trip_state?slug=eq.${slug}&select=data`),
+  req(`/travel_packing?trip_slug=eq.${slug}&select=*&order=sort,id`),
+  req(`/travel_bookings?trip_slug=eq.${slug}&select=*&order=date,sort,id`),
+  req("/travel_weather?select=*")]);
+ const d=rows&&rows[0]&&rows[0].data;
+ if(!d||!d.trip)return false;
+ DATA={trips:trips.map(t=>t.id===cur.id?{...t,...d.trip}:t),
+  days:d.days||[],segments:d.segments||[],places:d.places||[],
+  timeline:d.timeline||[],cautions:d.cautions||[],
+  packing:(packing||[]).map(p=>({id:p.id,tripId:p.trip_id,category:p.category,name:p.name,checked:!!p.checked,note:p.note,sort:p.sort})),
+  bookings:(bookings||[]).map(b=>({id:b.id,tripId:b.trip_id,date:b.date,title:b.title,method:b.method,checked:!!b.checked,sort:b.sort})),
+  weather:(weather||[]).map(w=>({query:w.query,location:w.location,summary:w.summary,temperature:w.temperature,unit:w.unit,description:w.description,feelsLike:w.feels_like,humidity:w.humidity,precipChance:w.precip_chance,wind:w.wind,sunrise:w.sunrise,sunset:w.sunset,forecast:w.forecast||[],alerts:w.alerts||[],asOf:w.as_of}))};
+ if(cur.id!==tripId){tripId=cur.id;selDate=null}
+ render();return true}
 async function load(){
+ try{if(await loadSplit())return}catch(e){/* 新表未建/未迁移：回退旧文档 */}
  const rows=await req("/travel_state?id=eq.main&select=data");
  if(!rows.length||!rows[0].data||!Array.isArray(rows[0].data.trips)||!rows[0].data.trips.length){DATA=null;render();return}
  DATA=rows[0].data;
