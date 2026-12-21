@@ -96,6 +96,26 @@ ul.caut .cdot{margin-top:9px;width:6px;height:6px;border-radius:50%;background:v
 .stay .dim{color:var(--dim)}
 .meta{font-size:13px;color:var(--dim);line-height:1.55}
 .grow{flex:1;min-width:0}
+/* 行前准备卡 + 打包（只读展示，与 Space 同款） */
+.prep{display:block;width:100%;border:0;cursor:pointer;text-align:left;font-family:inherit;color:var(--text);margin-bottom:10px}
+.prep .ptitle{font-size:17px;font-weight:700}
+.prep .prow{margin-top:6px;display:flex;align-items:center;gap:8px;font-size:15px}
+.prep .prog{margin-left:auto;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.prep svg{width:18px;height:18px;stroke:var(--dim);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.packhead{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:36px;margin:8px 0 8px}
+.packhead .back{border:0;background:none;color:var(--accent);font-size:15px;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:2px;padding:4px 8px 4px 0;margin-left:-4px}
+.packhead .back svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.packhead h2{position:absolute;left:50%;transform:translateX(-50%);margin:0;font-size:17px;font-weight:700}
+.packhead .prog{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.packcat{margin-bottom:8px;padding:12px 16px}
+.packcat h3{margin:0 0 4px;font-size:17px;font-weight:700}
+.packcat h3 .cnt{margin-left:8px;font-size:14px;font-weight:400;color:var(--dim);font-variant-numeric:tabular-nums}
+.packcat ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+@media(min-width:640px){.packcat ul{grid-template-columns:1fr 1fr 1fr}}
+.packcat li{display:flex;align-items:center;gap:10px;height:40px;border-bottom:1px solid var(--border);min-width:0}
+.packcat input{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:0}
+.packcat .nm2{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.packcat li.done .nm2{color:var(--dim);text-decoration:line-through}
 /* map */
 .mapbar{display:flex;justify-content:space-between;align-items:center;padding:0 4px;margin-bottom:10px;font-size:14px}
 .mapbar .dim{color:var(--dim)}
@@ -164,11 +184,12 @@ input:focus{outline:none;border-color:var(--accent)}
 "use strict";
 /* 网页版是只读平台：只登录 + 读取 Supabase travel_state 展示首页/行程/地图，
    不写任何数据（无 PATCH/POST 到 travel_state）；编辑在 Muse Space 后台做。
-   「更多」（我的行程/每日穿搭/打包/财务/随手记）不发布在网页版。 */
+   「我的」（我的行程/每日穿搭/财务/随手记）不发布在网页版；
+   打包已随 Space 搬到行程页「行前准备」卡，网页版只读展示。 */
 const SB="https://yluhstevltppqriptezw.supabase.co";
 const KEY="sb_publishable_8gx_y8Qcu3_dS0nieUKQKg_Xbxy1L-G";
 let SESSION=null,TOKEN="",refreshing=null;
-let DATA=null,tab="home",tripId=null,selDate=null,mapObj=null,markers=[],camLabel="",camTarget=null;
+let DATA=null,tab="home",tripId=null,selDate=null,mapObj=null,markers=[],camLabel="",camTarget=null,packingOpen=false;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function readSession(){for(const st of [localStorage,sessionStorage]){try{const s=JSON.parse(st.getItem("stock_session")||"null");if(s&&s.access_token)return{...s,remember:st===localStorage}}catch(e){}}return null}
 function saveSession(d,remember){SESSION={access_token:d.access_token,refresh_token:d.refresh_token||"",expires_at:d.expires_at||(Math.floor(Date.now()/1000)+(d.expires_in||3600)),remember};TOKEN=SESSION.access_token;const st=remember?localStorage:sessionStorage,ot=remember?sessionStorage:localStorage;st.setItem("stock_session",JSON.stringify(SESSION));ot.removeItem("stock_session")}
@@ -218,7 +239,9 @@ function focusDay(){
 function curDay(){
  const ds=displayDays();if(!ds.length)return null;
  return ds.find(d=>d.date===selDate)||focusDay()||ds[0]}
-function showTab(t){tab=t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render();window.scrollTo(0,0)}
+function showTab(t){tab=t;packingOpen=false;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render();window.scrollTo(0,0)}
+function openPacking(){packingOpen=true;render();window.scrollTo(0,0)}
+function closePacking(){packingOpen=false;render();window.scrollTo(0,0)}
 function render(){
  if(!DATA){tripTitle.textContent="Travel Companion";tripSub.textContent="";
   main.innerHTML=`<div class="empty" style="margin-top:64px">行程数据还没迁移到云端<br>请先在 Muse 的 Travel Companion 里登录开通</div>`;return}
@@ -318,9 +341,21 @@ function stepDay(dir){
 function parseLodging(lodging){
  const parts=String(lodging||"").split(" · ").map(p=>p.trim()).filter(Boolean);
  return{name:parts[0]||"",room:parts[1]||""}}
+const packingItems=()=>(DATA.packing||[]).filter(p=>p.tripId===tripId).sort((a,b)=>(a.sort-b.sort)||(a.id-b.id));
+function renderPacking(){
+ const items=packingItems(),done=items.filter(p=>p.checked).length;
+ const groups=new Map();
+ for(const p of items){if(!groups.has(p.category))groups.set(p.category,[]);groups.get(p.category).push(p)}
+ const cats=[...groups.entries()].sort((a,b)=>(a[0]==="基本"?0:1)-(b[0]==="基本"?0:1));
+ main.innerHTML=`<div class="packhead"><button class="back" onclick="closePacking()" aria-label="返回行程"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>返回</button><h2 class="font-display">打包</h2>${items.length?`<span class="prog">${done}/${items.length}</span>`:"<span></span>"}</div>`
+ +(cats.map(([cat,its])=>`<section class="card packcat"><h3 class="font-display">${esc(cat)}<span class="cnt">${its.filter(i=>i.checked).length}/${its.length}</span></h3><ul>${its.map(i=>`<li class="${i.checked?"done":""}"><input type="checkbox" disabled ${i.checked?"checked":""} aria-label="打包 ${esc(i.name)}"><span class="nm2">${esc(i.name)}</span></li>`).join("")}</ul></section>`).join("")
+ ||`<div class="empty">还没有打包物品。</div>`)}
 function renderItin(){
+ if(packingOpen)return renderPacking();
  const today=iso(new Date()),ds=displayDays();
- main.innerHTML=`<div class="sec first"><h2 class="font-display">行程</h2></div>`+(ds.map(d=>{
+ const pk=packingItems(),pkDone=pk.filter(p=>p.checked).length;
+ const prep=`<button type="button" class="card prep" onclick="openPacking()" aria-label="打开行前准备打包清单，已打包 ${pkDone}/${pk.length} 件"><span class="ptitle font-display">行前准备</span><span class="prow"><span>打包清单</span><span class="prog">${pkDone}/${pk.length}</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span></button>`;
+ main.innerHTML=`<div class="sec first"><h2 class="font-display">行程</h2></div>`+prep+(ds.map(d=>{
   const segs=(DATA.segments||[]).filter(s=>s.dayId===d.id)
    .sort((a,b)=>(a.depart||"99:99")<(b.depart||"99:99")?-1:1);
   const lod=d.lodging?parseLodging(d.lodging):null;
